@@ -2703,6 +2703,13 @@ body:has(#quizScreen.active) .subject-icon {
     font-size: 21px;
 }
 
+body:has(#quizScreen.active) .subject-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
 body:has(#quizScreen.active) .subject-label {
     color: #6b7280;
     font-size: 13px;
@@ -2971,8 +2978,25 @@ body:has(#quizScreen.active) .btn-prev {
     }
 
     body:has(#quizScreen.active) .quiz-header {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "progress timer theme"
+            "bar bar bar";
         padding: 6px 10px;
+    }
+
+    body:has(#quizScreen.active) .phone-theme-toggle {
+        grid-area: theme;
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border: 1px solid #d9dee8;
+        border-radius: 9px;
+        background: #f3f0ff;
+        color: #4338ca;
+        font-size: 20px;
+        cursor: pointer;
     }
 
     body:has(#quizScreen.active) .progress {
@@ -2989,12 +3013,24 @@ body:has(#quizScreen.active) .btn-prev {
     }
 
     body:has(#quizScreen.active) .exam-info {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         min-height: 0;
     }
 
     body:has(#quizScreen.active) .exam-stat {
-        min-height: 64px;
+        min-height: 44px;
+        flex-direction: row;
+        gap: 4px;
+        padding: 6px 4px;
+        white-space: nowrap;
+    }
+
+    body:has(#quizScreen.active) .exam-stat strong {
+        font-size: 15px;
+    }
+
+    body:has(#quizScreen.active) .exam-stat span {
+        font-size: 11px;
     }
 
     body:has(#quizScreen.active) .subject-card {
@@ -3014,10 +3050,103 @@ body:has(#quizScreen.active) .btn-prev {
     }
 
     body:has(#quizScreen.active) .question-column .nav-buttons {
-        display: grid;
+        display: none;
     }
 
     body:has(#quizScreen.active) .palette-grid {
         grid-template-columns: repeat(5, 1fr);
     }
+
+    @media (max-width: 360px) {
+        body:has(#quizScreen.active) .exam-stat {
+            gap: 2px;
+            padding-inline: 2px;
+        }
+
+        body:has(#quizScreen.active) .exam-stat strong {
+            font-size: 13px;
+        }
+
+        body:has(#quizScreen.active) .exam-stat span {
+            font-size: 9px;
+        }
+    }
+}
+
+.phone-theme-toggle {
+    display: none;
+}
+
+@media (min-width: 768px) {
+    body:has(#quizScreen.active) .quiz-header {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "progress timer theme"
+            "bar bar bar";
+    }
+
+    body:has(#quizScreen.active) .phone-theme-toggle {
+        grid-area: theme;
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border: 1px solid #d9dee8;
+        border-radius: 9px;
+        background: #f3f0ff;
+        color: #4338ca;
+        font-size: 20px;
+        cursor: pointer;
+    }
+}
+
+body.phone-dark-theme:has(#quizScreen.active) {
+    background: #111827;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .container {
+    background: #111827;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .quiz-header,
+body.phone-dark-theme:has(#quizScreen.active) .subject-card,
+body.phone-dark-theme:has(#quizScreen.active) .exam-stat,
+body.phone-dark-theme:has(#quizScreen.active) .question-text,
+body.phone-dark-theme:has(#quizScreen.active) .option {
+    border-color: #374151;
+    background: #1f2937;
+    color: #f9fafb;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .option label {
+    color: #f9fafb;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .subject-icon {
+    background: #374151;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .clear-answer-btn {
+    border-color: #7f4338;
+    background: #1f2937;
+    color: #fca5a5;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .subject-label,
+body.phone-dark-theme:has(#quizScreen.active) .exam-stat span,
+body.phone-dark-theme:has(#quizScreen.active) .timer-wrap,
+body.phone-dark-theme:has(#quizScreen.active) .timer {
+    color: #d1d5db;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .phone-theme-toggle {
+    border-color: #4b5563;
+    background: #374151;
+    color: #fbbf24;
+}
+
+body.phone-dark-theme:has(#quizScreen.active) .btn-prev {
+    border-color: #4b5563;
+    background: #374151;
+    color: #e5e7eb;
 }

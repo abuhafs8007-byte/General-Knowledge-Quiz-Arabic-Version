@@ -503,8 +503,16 @@ const durationPreview = document.getElementById('durationPreview');
 const selectedClassDisplay = document.getElementById('selectedClassDisplay');
 const selectedTopicDisplay = document.getElementById('selectedTopicDisplay');
 const quizMessageEl = document.getElementById('quizMessage');
+const phoneThemeToggle = document.getElementById('phoneThemeToggle');
 
 numQuestionsInput.value = String(cbtSettings.numberOfQuestions || 40);
+
+phoneThemeToggle.addEventListener('click', () => {
+    const isDark = document.body.classList.toggle('phone-dark-theme');
+    phoneThemeToggle.setAttribute('aria-pressed', String(isDark));
+    phoneThemeToggle.setAttribute('aria-label', isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن');
+    phoneThemeToggle.textContent = isDark ? '☀' : '☾';
+});
 
 studentLoginForm.addEventListener('submit', event => {
     event.preventDefault();
