@@ -636,6 +636,7 @@ function clearCurrentAnswer() {
 if (clearAnswerBtn) clearAnswerBtn.addEventListener('click', clearCurrentAnswer);
 if (clearAnswerSidebarBtn) clearAnswerSidebarBtn.addEventListener('click', clearCurrentAnswer);
 
+if (questionSlider) {
 questionSlider.addEventListener('input', (e) => {
     const targetQuestion = parseInt(e.target.value, 10) - 1;
     if (!Number.isNaN(targetQuestion) && targetQuestion !== currentQuestion && targetQuestion >= 0 && targetQuestion < currentQuiz.length) {
@@ -643,6 +644,7 @@ questionSlider.addEventListener('input', (e) => {
         displayQuestion();
     }
 });
+}
 
 questionPalette.addEventListener('click', (event) => {
     const button = event.target.closest('[data-question-index]');
@@ -1422,8 +1424,10 @@ function displayQuestion() {
     updateProgressBar(currentQuestion + 1, currentQuiz.length);
 
     // Sync slider
-    questionSlider.value = currentQuestion + 1;
-    questionSlider.max = currentQuiz.length;
+    if (questionSlider) {
+        questionSlider.value = currentQuestion + 1;
+        questionSlider.max = currentQuiz.length;
+    }
 
     // Update class display
     selectedClassDisplay.textContent = currentStudentClass;
