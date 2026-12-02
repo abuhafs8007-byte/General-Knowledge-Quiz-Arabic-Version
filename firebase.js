@@ -612,5 +612,28 @@ window.cbtBackend = {
         requireDb();
         await this.deleteDoc(`${COLLECTIONS.attempts}/${attemptId}`);
         await this.deleteDoc(`${COLLECTIONS.attemptStatus}/${attemptId}`);
+    },
+
+    async deleteAllAttempts() {
+        requireDb();
+        if (!this.isAdminUser()) {
+            throw new Error('Administrator access is required to delete all examination attempts.');
+        }
+
+        const [attemptsSnapshot, statusesSnapshot] = await Promise.all([
+            this.listDocs(COLLECTIONS.attempts),
+            this.listDocs(COLLECTIONS.attemptStatus)
+        ]);
+        const writes = [];
+        let attemptCount = 0;
+        attemptsSnapshot.forEach(entry => {
+            attemptCount++;
+            writes.push({ type: 'delete', path: `${COLLECTIONS.attempts}/${entry.id}` });
+        });
+        statusesSnapshot.forEach(entry => {
+            writes.push({ type: 'delete', path: `${COLLECTIONS.attemptStatus}/${entry.id}` });
+        });
+        await this.writeBatchChunks(writes);
+        return attemptCount;
     }
 };

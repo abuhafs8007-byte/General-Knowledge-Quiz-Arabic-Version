@@ -608,6 +608,123 @@ await test('the submitted score is written to Firestore and awaited', () => {
     assert.match(queue, /attemptWriteChain = next\.catch\(\(\) => \{ \}\);/);
 });
 
+await test('deleteAllAttempts is admin-only and deletes only attempt and status documents', async () => {
+    const source = read('firebase.js');
+    const method = source.match(/    async deleteAllAttempts\(\) \{[\s\S]*?\n    \}(?=\n};)/);
+    assert.ok(method, 'could not locate deleteAllAttempts');
+    const { sandbox } = makeSandbox({
+        COLLECTIONS: { attempts: 'attempts', attemptStatus: 'attemptStatus' },
+        requireDb() {},
+        isAdmin: true
+    });
+    vm.createContext(sandbox);
+    sandbox.method = vm.runInContext(`({ ${method[0].trim()} }).deleteAllAttempts`, sandbox);
+
+    const deletedWrites = [];
+    const pathsRead = [];
+    const backend = {
+        isAdminUser: () => sandbox.isAdmin,
+        listDocs: async path => {
+            pathsRead.push(path);
+            const ids = path === 'attempts' ? ['attempt-1', 'attempt-2'] : ['attempt-1', 'orphan-marker'];
+            return { forEach: callback => ids.forEach(id => callback({ id })) };
+        },
+        writeBatchChunks: async writes => deletedWrites.push(...writes)
+    };
+
+    const deletedCount = await sandbox.method.call(backend);
+    assert.strictEqual(deletedCount, 2);
+    assert.deepStrictEqual(pathsRead, ['attempts', 'attemptStatus']);
+    assert.deepStrictEqual(deletedWrites.map(write => write.path).sort(), [
+        'attemptStatus/attempt-1',
+        'attemptStatus/orphan-marker',
+        'attempts/attempt-1',
+        'attempts/attempt-2'
+    ]);
+
+    sandbox.isAdmin = false;
+    await assert.rejects(() => sandbox.method.call(backend), /Administrator access is required/);
+    assert.strictEqual(pathsRead.length, 2, 'unauthorized callers must not list or delete records');
+});
+
+await test('answer review requires the setting and a successfully saved submission', () => {
+    const app = read('script.js');
+    const admin = read('admin.js');
+    const html = read('index.html');
+    assert.match(app, /allowAnswerReview: false/);
+    assert.match(admin, /name="allowAnswerReview"[^>]*> Allow Students to Review Their Answers/);
+    assert.match(admin, /allowAnswerReview: values\.get\('allowAnswerReview'\) === 'on'/);
+    assert.match(html, /id="toggleReviewBtn"[^>]*hidden disabled/);
+
+    const reviewStart = app.indexOf('function renderQuizReview()');
+    const reviewEnd = app.indexOf('function prevQuestion()', reviewStart);
+    assert.ok(reviewStart > -1 && reviewEnd > reviewStart, 'could not locate answer-review renderer');
+    const renderer = app.slice(reviewStart, reviewEnd);
+    assert.match(renderer, /!examSubmitted \|\| !completedAttemptSaved \|\| !cbtSettings\.allowAnswerReview/);
+    assert.match(app, /completedAttemptSaved = resultSaved/);
+});
+
+await test('answer review distinguishes selected, correct, wrong, and unanswered responses', () => {
+    const source = read('script.js');
+    const start = source.indexOf('function renderQuizReview()');
+    const end = source.indexOf('function prevQuestion()', start);
+    assert.ok(start > -1 && end > start, 'could not locate answer-review renderer');
+    const elements = [];
+    function createElement() {
+        const element = {
+            className: '',
+            classList: {
+                add(...names) {
+                    element.className = [...new Set(`${element.className} ${names.join(' ')}`.trim().split(/\s+/))].join(' ');
+                }
+            },
+            children: [],
+            textContent: '',
+            append(...children) { this.children.push(...children); },
+            appendChild(child) { this.children.push(child); }
+        };
+        elements.push(element);
+        return element;
+    }
+
+    const review = { innerHTML: '', children: [], appendChild(child) { this.children.push(child); } };
+    const { sandbox } = makeSandbox({
+        quizReview: review,
+        examSubmitted: true,
+        completedAttemptSaved: true,
+        cbtSettings: { allowAnswerReview: true },
+        currentQuiz: [
+            { q: 'First question', opts: ['Correct', 'Wrong', 'Other', 'Last'], ans: 0 },
+            { q: 'Second question', opts: ['Correct', 'Wrong', 'Other', 'Last'], ans: 2 }
+        ],
+        selectedAnswers: [1, null],
+        document: { createElement }
+    });
+    vm.createContext(sandbox);
+    vm.runInContext(source.slice(start, end), sandbox);
+    sandbox.renderQuizReview();
+
+    assert.strictEqual(review.children.length, 2);
+    assert.match(review.children[0].className, /review-incorrect/);
+    assert.match(review.children[1].className, /review-unanswered/);
+    const labels = elements.map(element => element.textContent).filter(Boolean);
+    assert.ok(labels.includes('إجابة خاطئة'));
+    assert.ok(labels.includes('لم تتم الإجابة'));
+    assert.ok(labels.includes('إجابتك'));
+    assert.ok(labels.includes('الإجابة الصحيحة'));
+    assert.ok(elements.some(element => element.className.includes('review-option-wrong')));
+    assert.ok(elements.some(element => element.className.includes('review-option-correct')));
+});
+
+await test('exam option letters and responsive text have readable minimum sizes', () => {
+    const app = read('script.js');
+    const styles = read('style.css');
+    assert.match(app, /shuffledOptions\.forEach\(\(\{ option, originalIndex \}, displayIndex\)/);
+    assert.match(app, /String\.fromCharCode\(65 \+ displayIndex\)/);
+    assert.match(styles, /body:has\(#quizScreen\.active\) \.question-text \{[\s\S]*?font-size: clamp\(1\.2rem/);
+    assert.match(styles, /body:has\(#quizScreen\.active\) \.option \{[\s\S]*?font-size: clamp\(1rem/);
+    assert.match(styles, /body:has\(#quizScreen\.active\) \.option-letter/);
+});
 
 console.log('\nfirestore.rules — least-privilege contract');
 

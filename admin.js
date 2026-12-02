@@ -823,7 +823,8 @@ function renderAttempts() {
     );
     const students = [...new Set(allAttempts.map(attempt => attempt.studentName || attempt.name).filter(Boolean))];
     const classes = [...new Set(allAttempts.map(attempt => normalizeAdminClass(attempt.className || attempt.class)).filter(Boolean))];
-    return `<div class="admin-section-heading"><div><h2>Attempts</h2><p>Inspect, edit, reset, or remove a student's attempt.</p></div></div>
+    return `<div class="admin-section-heading"><div><h2>Attempts</h2><p>Inspect, edit, reset, or remove a student's attempt.</p></div>
+        <button class="admin-light-button danger" type="button" data-action="delete-all-attempts">Delete All Attempts</button></div>
         <div class="admin-filter-grid">
             <input data-attempt-filter="search" value="${escapeAdminText(attemptFilters.search)}" placeholder="Search attempts">
             <select data-attempt-filter="student"><option value="">All students</option>${students.map(name => `<option ${attemptFilters.student === name ? 'selected' : ''} value="${escapeAdminText(name)}">${escapeAdminText(name)}</option>`).join('')}</select>
@@ -885,6 +886,7 @@ function renderSettings() {
             <label>Passing score (%)<input name="passingScore" type="number" min="0" max="100" value="${escapeAdminText(settings.passingScore)}" required></label>
             <label>Exam instructions<textarea name="examInstructions" rows="4">${escapeAdminText(settings.examInstructions)}</textarea></label>
             <label class="admin-check-label"><input name="allowResults" type="checkbox" ${settings.allowResults ? 'checked' : ''}> Show results to students after submission</label>
+            <label class="admin-check-label"><input name="allowAnswerReview" type="checkbox" ${settings.allowAnswerReview ? 'checked' : ''}> Allow Students to Review Their Answers</label>
             <button class="admin-primary-button" type="submit">Save Settings</button>
         </form>
         <div class="admin-security-note">Admin username and password are editable constants in admin.js. Because this is frontend-only, they are not secure.</div>`;
@@ -985,6 +987,43 @@ async function removeAttempt(attemptId) {
     window.cbtApp.results = window.cbtApp.results.filter(result => result.id !== attemptId);
     adminStorageError = false;
     return true;
+}
+
+async function removeAllAttempts() {
+    if (!adminLoggedIn || !window.cbtBackend || !window.cbtBackend.isAdminUser()) {
+        showAdminNotice('Sign in as the administrator before deleting attempts.', true);
+        return;
+    }
+    if (!window.cbtApp.dataReady) {
+        showAdminNotice('Exam data has not finished loading. Try again when it is ready.', true);
+        return;
+    }
+    if (!confirm('Permanently delete ALL examination attempts and their status records? Student records, questions, subjects, settings, and administrator accounts will not be deleted.')) return;
+    if (prompt('Type DELETE ALL ATTEMPTS to confirm.') !== 'DELETE ALL ATTEMPTS') return;
+
+    let deletedCount;
+    try {
+        deletedCount = await window.cbtBackend.deleteAllAttempts();
+    } catch (error) {
+        console.error('[admin] could not delete all attempts', error);
+        adminStorageError = false;
+        try {
+            const records = await window.cbtBackend.loadAdminRecords();
+            window.cbtApp.attempts = records.attempts;
+            window.cbtApp.results = records.results;
+            renderAdminPage();
+        } catch (refreshError) {
+            console.error('[admin] could not refresh attempts after bulk-delete failure', refreshError);
+        }
+        showAdminNotice((error && error.message) || 'Could not delete examination attempts from Firestore.', true);
+        return;
+    }
+
+    adminStorageError = false;
+    window.cbtApp.attempts = [];
+    window.cbtApp.results = [];
+    renderAdminPage();
+    showAdminNotice(`Deleted ${deletedCount} examination attempts. Student, subject, and question data were preserved.`);
 }
 
 async function clearAllQuestionBanks() {
@@ -1120,6 +1159,10 @@ adminRoot.addEventListener('click', event => {
     }
     if (action === 'clear-question-banks') {
         clearAllQuestionBanks();
+        return;
+    }
+    if (action === 'delete-all-attempts') {
+        removeAllAttempts();
         return;
     }
     if (action === 'sync-default-subjects') {
@@ -1458,7 +1501,7 @@ adminRoot.addEventListener('change', event => {
     }
 });
 
-adminRoot.addEventListener('submit', event => {
+adminRoot.addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.target;
     // The submit handler is async (Firebase sign-in and Firestore writes), so
@@ -1554,6 +1597,7 @@ adminRoot.addEventListener('submit', event => {
             !Number.isInteger(passingScore) || passingScore < 0 || passingScore > 100) {
             return showAdminNotice('Check the duration, question count, and passing score values.', true);
         }
+        const previousSettings = window.cbtApp.settings;
         window.cbtApp.settings = {
             schoolName: String(values.get('schoolName')).trim(),
             platformName: String(values.get('platformName')).trim(),
@@ -1561,9 +1605,17 @@ adminRoot.addEventListener('submit', event => {
             numberOfQuestions,
             passingScore,
             allowResults: values.get('allowResults') === 'on',
+            allowAnswerReview: values.get('allowAnswerReview') === 'on',
             examInstructions: String(values.get('examInstructions')).trim()
         };
-        saveAdminData('settings');
+        const saved = await saveAdminData('settings');
+        if (!saved) {
+            window.cbtApp.settings = previousSettings;
+            adminStorageError = false;
+            renderAdminPage();
+            showAdminNotice('Could not save settings to Firestore. Your previous settings have been restored.', true);
+            return;
+        }
         document.getElementById('numQuestions').value = String(numberOfQuestions);
         window.cbtApp.refreshBranding();
         window.cbtApp.refreshDurationPreview();

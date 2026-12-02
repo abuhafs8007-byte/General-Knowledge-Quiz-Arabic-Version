@@ -43,6 +43,7 @@ const defaultCbtSettings = {
     numberOfQuestions: 40,
     passingScore: 50,
     allowResults: true,
+    allowAnswerReview: false,
     examInstructions: 'اقرأ الأسئلة جيداً، واختر إجابة واحدة لكل سؤال.'
 };
 const supportedClasses = ['JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'];
@@ -471,6 +472,7 @@ let currentAttemptId = '';
 let tabSwitchCount = 0;
 let examSubmitted = false;
 let examStarted = false;
+let completedAttemptSaved = false;
 
 const startScreen = document.getElementById('startScreen');
 const quizScreen = document.getElementById('quizScreen');
@@ -1296,6 +1298,16 @@ async function runStartQuiz() {
     }
     examStarted = true;
     examSubmitted = false;
+    completedAttemptSaved = false;
+    if (toggleReviewBtn) {
+        toggleReviewBtn.hidden = true;
+        toggleReviewBtn.disabled = true;
+        toggleReviewBtn.setAttribute('aria-expanded', 'false');
+    }
+    if (quizReview) {
+        quizReview.hidden = true;
+        quizReview.replaceChildren();
+    }
     startTimer();
 
     tabSwitchCount = 0;
@@ -1361,7 +1373,7 @@ function displayQuestion() {
 
     const shuffledOptions = question.shuffledOptions;
 
-    shuffledOptions.forEach(({ option, originalIndex }) => {
+    shuffledOptions.forEach(({ option, originalIndex }, displayIndex) => {
         const optionWrapper = document.createElement('label');
         optionWrapper.className = 'option';
 
@@ -1396,8 +1408,12 @@ function displayQuestion() {
 
         const textSpan = document.createElement('span');
         textSpan.textContent = option;
+        const optionLetter = document.createElement('span');
+        optionLetter.className = 'option-letter';
+        optionLetter.textContent = `${String.fromCharCode(65 + displayIndex)}.`;
 
         optionWrapper.appendChild(radio);
+        optionWrapper.appendChild(optionLetter);
         optionWrapper.appendChild(textSpan);
 
         optionsContainer.appendChild(optionWrapper);
@@ -1492,9 +1508,17 @@ async function finishQuiz() {
     // their result was actually recorded. A failed write is reported as a
     // failure, never as a silent success.
     const resultSaved = await saveCompletedAttempt(studentName, score, currentStudentClass, currentQuiz.length);
+    completedAttemptSaved = resultSaved;
     document.getElementById('saveStatus').textContent = resultSaved
         ? (cbtSettings.allowResults ? 'تم حفظ النتيجة بنجاح.' : 'تم حفظ النتيجة، وسيتم إعلانها من إدارة المدرسة.')
         : 'تعذر حفظ النتيجة. تحقق من اتصال الإنترنت وأبلغ مسؤول الاختبار فوراً.';
+    if (toggleReviewBtn) {
+        toggleReviewBtn.hidden = !cbtSettings.allowAnswerReview || !resultSaved;
+        toggleReviewBtn.disabled = !resultSaved;
+        toggleReviewBtn.textContent = 'مراجعة الإجابات';
+        toggleReviewBtn.setAttribute('aria-expanded', 'false');
+    }
+    if (quizReview) quizReview.hidden = true;
     restartBtn.disabled = false;
     resultsScreen.classList.toggle('results-hidden', !cbtSettings.allowResults);
     showScreen('results');
@@ -1655,6 +1679,7 @@ function restartQuiz() {
     tabSwitchCount = 0;
     examSubmitted = false;
     examStarted = false;
+    completedAttemptSaved = false;
     document.body.style.pointerEvents = ''; // Unlock interaction
 
     currentQuiz = [];
@@ -1668,10 +1693,15 @@ function restartQuiz() {
     timeRemaining = 0;
     clearInterval(timerInterval);
     timerInterval = null;
-    if (toggleReviewBtn) toggleReviewBtn.disabled = true;
+    if (toggleReviewBtn) {
+        toggleReviewBtn.disabled = true;
+        toggleReviewBtn.hidden = true;
+        toggleReviewBtn.setAttribute('aria-expanded', 'false');
+    }
     document.getElementById('saveStatus').textContent = '';
-    document.getElementById('quizReview').style.display = 'none';
-    if (toggleReviewBtn) toggleReviewBtn.textContent = 'عرض مراجعة الأسئلة';
+    quizReview.hidden = true;
+    quizReview.replaceChildren();
+    if (toggleReviewBtn) toggleReviewBtn.textContent = 'مراجعة الإجابات';
 
     // Reset UI
     document.querySelectorAll('.topic-btn').forEach(btn => {
@@ -1784,61 +1814,78 @@ const quizReview = document.getElementById('quizReview');
 
 if (toggleReviewBtn && quizReview) {
     toggleReviewBtn.addEventListener('click', () => {
-        const isVisible = quizReview.style.display === 'block';
-
-        if (quizReview.style.display === 'none') {
-            renderQuizReview();
-            quizReview.style.display = 'block';
+        if (!examSubmitted || !completedAttemptSaved || !cbtSettings.allowAnswerReview) return;
+        const isVisible = !quizReview.hidden;
+        if (isVisible) {
+            quizReview.hidden = true;
+            toggleReviewBtn.textContent = 'مراجعة الإجابات';
         } else {
-            quizReview.style.display = 'none';
+            renderQuizReview();
+            quizReview.hidden = false;
+            toggleReviewBtn.textContent = 'إخفاء المراجعة';
         }
-
-        quizReview.style.display = isVisible ? 'none' : 'block';
-        toggleReviewBtn.textContent = isVisible ? '⬇ عرض مراجعة الأسئلة ⬇' : '⬆ إخفاء مراجعة الأسئلة ⬆';
+        toggleReviewBtn.setAttribute('aria-expanded', String(!isVisible));
     });
 }
 
 function renderQuizReview() {
-    if (!quizReview) return;
+    if (!quizReview || !examSubmitted || !completedAttemptSaved || !cbtSettings.allowAnswerReview) return;
     quizReview.innerHTML = '';
 
     currentQuiz.forEach((question, qIndex) => {
         const questionWrapper = document.createElement('div');
-        questionWrapper.style.marginBottom = '15px';
-        questionWrapper.style.padding = '8px';
-        questionWrapper.style.borderRadius = '5px';
-        questionWrapper.style.backgroundColor = '#f9f9f9'; // subtle background
-        questionWrapper.style.boxShadow = '0 1px 2px rgba(0,0,0,0.05)';
+        const selected = selectedAnswers[qIndex];
+        const isAnswered = selected !== null && selected !== undefined;
+        const isCorrect = isAnswered && selected === question.ans;
+        questionWrapper.className = `quiz-review-question ${isCorrect ? 'review-correct' : isAnswered ? 'review-incorrect' : 'review-unanswered'}`;
 
         const questionTitle = document.createElement('div');
         questionTitle.textContent = `${qIndex + 1}. ${question.q}`;
-        questionTitle.style.fontWeight = '500';
-        questionTitle.style.marginBottom = '6px';
+        questionTitle.className = 'quiz-review-title';
         questionWrapper.appendChild(questionTitle);
+
+        const questionStatus = document.createElement('p');
+        questionStatus.className = 'quiz-review-status';
+        questionStatus.textContent = isCorrect
+            ? 'إجابة صحيحة'
+            : isAnswered
+                ? 'إجابة خاطئة'
+                : 'لم تتم الإجابة';
+        questionWrapper.appendChild(questionStatus);
 
         question.opts.forEach((option, oIndex) => {
             const optionDiv = document.createElement('div');
-            optionDiv.textContent = option;
-            optionDiv.style.padding = '4px 8px';
-            optionDiv.style.borderRadius = '4px';
-            optionDiv.style.marginBottom = '3px';
-            optionDiv.style.fontSize = '0.95rem';
-            optionDiv.style.transition = 'background 0.3s';
+            const isSelected = oIndex === selected;
+            const isAnswer = oIndex === question.ans;
+            optionDiv.className = 'quiz-review-option';
+            if (isAnswer) optionDiv.classList.add('review-option-correct');
+            if (isSelected) optionDiv.classList.add('review-option-selected');
+            if (isSelected && !isAnswer) optionDiv.classList.add('review-option-wrong');
 
-            const selected = selectedAnswers[qIndex];
-            const correct = question.ans;
+            const letter = document.createElement('span');
+            letter.className = 'quiz-review-letter';
+            letter.textContent = String.fromCharCode(65 + oIndex);
 
-            if (oIndex === correct) {
-                // correct answer, soft highlight
-                optionDiv.style.backgroundColor = '#e0f2f1'; // soft greenish
-                optionDiv.style.fontWeight = '500';
+            const optionText = document.createElement('span');
+            optionText.className = 'quiz-review-option-text';
+            optionText.textContent = option;
+
+            const markers = document.createElement('span');
+            markers.className = 'quiz-review-markers';
+            if (isSelected) {
+                const selectedMarker = document.createElement('span');
+                selectedMarker.textContent = 'إجابتك';
+                selectedMarker.className = isAnswer ? 'review-marker-correct' : 'review-marker-wrong';
+                markers.appendChild(selectedMarker);
+            }
+            if (isAnswer) {
+                const correctMarker = document.createElement('span');
+                correctMarker.textContent = 'الإجابة الصحيحة';
+                correctMarker.className = 'review-marker-correct';
+                markers.appendChild(correctMarker);
             }
 
-            if (selected !== undefined && oIndex === selected && selected !== correct) {
-                // user chose wrong, subtle highlight
-                optionDiv.style.backgroundColor = '#fce4ec'; // soft pinkish
-            }
-
+            optionDiv.append(letter, optionText, markers);
             questionWrapper.appendChild(optionDiv);
         });
 
