@@ -167,6 +167,10 @@ function hasDuplicateStudentId(studentId, ignoredRecordId = '') {
  * and visible to every other client.
  */
 async function saveAdminData(key) {
+    if (key === 'questions' && !window.cbtApp.dataReady) {
+        showAdminNotice('Question data has not finished loading. Try again when the question bank is ready.', true);
+        return false;
+    }
     if (!window.cbtBackend) {
         adminStorageError = true;
         showAdminNotice('Firebase did not load. Changes cannot be saved.', true);
@@ -719,15 +723,17 @@ function createImportMarkup(mode, preview) {
 }
 
 function renderQuestions() {
-    const matches = allQuestions().filter(item => {
+    const questions = allQuestions();
+    const matches = questions.filter(item => {
         const subject = window.cbtApp.subjects.find(entry => entry.id === item.subjectId);
         return (!questionSubjectFilter || item.subjectId === questionSubjectFilter) &&
             `${item.question.q} ${subject ? subject.name : item.subjectId}`.toLowerCase().includes(questionSearch.toLowerCase());
     });
-    return `<div class="admin-section-heading"><div><h2>Questions</h2><p>Question format remains { q, opts, ans }.</p></div>
+    return `<div class="admin-section-heading"><div><h2>Questions</h2><p>${questions.length} questions. Format remains { q, opts, ans }.</p></div>
         <div class="admin-section-actions">
             <button class="admin-light-button" type="button" data-action="download-question-template">Download Question Template</button>
             <button class="admin-light-button" type="button" data-action="import-questions">Import Questions</button>
+            <button class="danger" type="button" data-action="clear-question-banks">Delete all question banks</button>
             <button class="admin-primary-button" type="button" data-action="new-question">Add Question</button>
         </div></div>
         <div class="admin-toolbar">
@@ -958,6 +964,40 @@ async function removeAttempt(attemptId) {
     return true;
 }
 
+async function clearAllQuestionBanks() {
+    if (!adminLoggedIn || !window.cbtBackend || !window.cbtBackend.isAdminUser()) {
+        showAdminNotice('Sign in as the administrator before deleting question banks.', true);
+        return;
+    }
+    if (!window.cbtApp.dataReady) {
+        showAdminNotice('Question data has not finished loading. Try again when the question bank is ready.', true);
+        return;
+    }
+    if (!confirm('Permanently delete every question bank from Firestore? This cannot be undone.')) return;
+    if (prompt('Type DELETE ALL QUESTIONS to confirm.') !== 'DELETE ALL QUESTIONS') return;
+
+    let deletedCount;
+    try {
+        deletedCount = await window.cbtBackend.deleteAllQuestions();
+    } catch (error) {
+        console.error('[admin] could not delete all question banks', error);
+        showAdminNotice((error && error.message) || 'Could not delete the question banks from Firestore.', true);
+        return;
+    }
+
+    Object.keys(window.cbtApp.questions).forEach(subjectId => {
+        window.cbtApp.questions[subjectId] = Object.fromEntries(
+            adminQuestionLevels.map(level => [level, []])
+        );
+    });
+    const cacheSaved = window.cbtApp.saveQuestions();
+    window.cbtApp.refreshStudentSubjects();
+    renderAdminPage();
+    showAdminNotice(cacheSaved
+        ? `Deleted ${deletedCount} question-bank documents from Firestore. New questions will be saved when added.`
+        : `Deleted ${deletedCount} question-bank documents from Firestore, but could not clear the local cache.`, !cacheSaved);
+}
+
 function buildResultFromAttempt(attempt) {
     return {
         ...attempt,
@@ -1006,6 +1046,10 @@ adminRoot.addEventListener('click', event => {
     if (action === 'cancel-import') {
         adminImportState = null;
         renderAdminPage();
+        return;
+    }
+    if (action === 'clear-question-banks') {
+        clearAllQuestionBanks();
         return;
     }
     if (action === 'download-question-template') {

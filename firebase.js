@@ -332,6 +332,12 @@ window.cbtBackend = {
         return batch.commit();
     },
 
+    async writeBatchChunks(writes) {
+        for (let index = 0; index < writes.length; index += 500) {
+            await this.writeBatch(writes.slice(index, index + 500));
+        }
+    },
+
     // --- Public (student-facing) reads --------------------------------------
 
     /**
@@ -458,23 +464,44 @@ window.cbtBackend = {
     async saveQuestions(questions) {
         requireDb();
         const writes = [];
+        const activeSubjectIds = new Set();
         Object.entries(questions || {}).forEach(([subjectId, levels]) => {
             if (!subjectId) return;
             const payload = Object.fromEntries(QUESTION_BANK_LEVELS.map(level => [level, []]));
             QUESTION_BANK_LEVELS.forEach(level => {
                 payload[level] = Array.isArray(levels && levels[level]) ? levels[level] : [];
             });
+            if (!QUESTION_BANK_LEVELS.some(level => payload[level].length > 0)) return;
             assertDocumentSize(`Question bank for ${subjectId}`, payload);
+            activeSubjectIds.add(subjectId);
             writes.push({ type: 'set', path: `${COLLECTIONS.questions}/${subjectId}`, data: payload });
         });
-        if (writes.length) await this.writeBatch(writes);
+        const existing = await this.listDocs(COLLECTIONS.questions);
+        existing.forEach(entry => {
+            if (!activeSubjectIds.has(entry.id)) {
+                writes.push({ type: 'delete', path: `${COLLECTIONS.questions}/${entry.id}` });
+            }
+        });
+        await this.writeBatchChunks(writes);
     },
 
     async deleteQuestions(subjectIds) {
         requireDb();
-        const ids = (subjectIds || []).filter(Boolean);
+        const ids = [...new Set((subjectIds || []).filter(Boolean))];
         if (!ids.length) return;
-        await this.writeBatch(ids.map(id => ({ type: 'delete', path: `${COLLECTIONS.questions}/${id}` })));
+        await this.writeBatchChunks(ids.map(id => ({ type: 'delete', path: `${COLLECTIONS.questions}/${id}` })));
+    },
+
+    async deleteAllQuestions() {
+        requireDb();
+        if (!this.isAdminUser()) {
+            throw new Error('Administrator access is required to delete all question banks.');
+        }
+        const existing = await this.listDocs(COLLECTIONS.questions);
+        const ids = [];
+        existing.forEach(entry => ids.push(entry.id));
+        await this.writeBatchChunks(ids.map(id => ({ type: 'delete', path: `${COLLECTIONS.questions}/${id}` })));
+        return ids.length;
     },
 
     /**
