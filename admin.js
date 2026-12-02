@@ -770,7 +770,10 @@ function renderQuestions() {
 
 function renderSubjects() {
     return `<div class="admin-section-heading"><div><h2>Subjects / Exams</h2><p>Set access, subject-specific timer, and instructions.</p></div>
-        <button class="admin-primary-button" type="button" data-action="new-subject">Add Subject</button></div>
+        <div class="admin-section-actions">
+            <button class="admin-light-button" type="button" data-action="sync-default-subjects">Use current 10 subjects</button>
+            <button class="admin-primary-button" type="button" data-action="new-subject">Add Subject</button>
+        </div></div>
         <form data-form="subject" class="admin-form admin-edit-form" hidden>
             <input type="hidden" name="id">
             <label>Subject name<input name="name" required></label>
@@ -1010,6 +1013,53 @@ function buildResultFromAttempt(attempt) {
     };
 }
 
+async function syncDefaultSubjects() {
+    if (!adminLoggedIn || !window.cbtBackend || !window.cbtBackend.isAdminUser()) {
+        showAdminNotice('Sign in as the administrator before syncing subjects.', true);
+        return;
+    }
+    if (!window.cbtApp.dataReady) {
+        showAdminNotice('Exam data has not finished loading. Try again when it is ready.', true);
+        return;
+    }
+    if (!confirm('Replace the saved subject list with the 10 subjects currently defined in the site? This removes other subject records but does not delete students, results, or question data.')) return;
+    if (prompt('Type USE CURRENT SUBJECTS to confirm.') !== 'USE CURRENT SUBJECTS') return;
+
+    const previousSubjects = window.cbtApp.subjects;
+    const existingById = new Map(previousSubjects.map(subject => [subject.id, subject]));
+    const defaultDuration = Number(window.cbtApp.settings.defaultDuration) || 30;
+    const subjects = Object.entries(window.cbtApp.defaultTopicNames).map(([id, name]) => {
+        const existing = existingById.get(id) || {};
+        const durationMinutes = Number(existing.durationMinutes) || defaultDuration;
+        const timers = { ...(existing.timers || {}) };
+        adminClassOptions.forEach(className => {
+            if (!Number.isFinite(Number(timers[className]))) timers[className] = durationMinutes;
+        });
+        return {
+            ...existing,
+            id,
+            name,
+            durationMinutes,
+            timers,
+            isEnabled: Boolean(existing.isEnabled),
+            instructions: existing.instructions || window.cbtApp.settings.examInstructions
+        };
+    });
+
+    window.cbtApp.subjects = subjects;
+    const saved = await saveAdminData('subjects');
+    if (!saved) {
+        window.cbtApp.subjects = previousSubjects;
+        window.cbtApp.refreshStudentSubjects();
+        renderAdminPage();
+        showAdminNotice('Could not sync the subject list. No Firestore subject changes were confirmed.', true);
+        return;
+    }
+    window.cbtApp.refreshStudentSubjects();
+    renderAdminPage();
+    showAdminNotice('Subject list synced. The site now uses the 10 current subjects.');
+}
+
 adminEntryButton.addEventListener('click', openAdmin);
 
 adminRoot.addEventListener('click', event => {
@@ -1050,6 +1100,10 @@ adminRoot.addEventListener('click', event => {
     }
     if (action === 'clear-question-banks') {
         clearAllQuestionBanks();
+        return;
+    }
+    if (action === 'sync-default-subjects') {
+        syncDefaultSubjects();
         return;
     }
     if (action === 'download-question-template') {

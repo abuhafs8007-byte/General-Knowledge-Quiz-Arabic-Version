@@ -447,12 +447,20 @@ window.cbtBackend = {
 
     async saveSubjects(subjects) {
         requireDb();
-        const writes = (subjects || []).filter(subject => subject && subject.id).map(subject => ({
+        const validSubjects = (subjects || []).filter(subject => subject && subject.id);
+        const subjectIds = new Set(validSubjects.map(subject => subject.id));
+        const writes = validSubjects.map(subject => ({
             type: 'set',
             path: `${COLLECTIONS.subjects}/${subject.id}`,
             data: subject
         }));
-        if (writes.length) await this.writeBatch(writes);
+        const existing = await this.listDocs(COLLECTIONS.subjects);
+        existing.forEach(entry => {
+            if (!subjectIds.has(entry.id)) {
+                writes.push({ type: 'delete', path: `${COLLECTIONS.subjects}/${entry.id}` });
+            }
+        });
+        await this.writeBatchChunks(writes);
     },
 
     async saveRemovedSubjects(ids) {

@@ -12,7 +12,7 @@ const quizData = {
 };
 
 // Topic Names Mapping
-const topicNames = {
+const defaultTopicNames = {
     sarf: 'الصرف',
     nahw: 'النحو',
     arabic: 'العربية',
@@ -24,6 +24,7 @@ const topicNames = {
     ulum_quran: 'علوم القرآن',
     balagha: 'البلاغة'
 };
+const topicNames = { ...defaultTopicNames };
 const CBT_STORAGE_KEYS = {
     students: 'cbt_students',
     subjects: 'cbt_subjects',
@@ -415,6 +416,7 @@ function refreshCbtBranding() {
 window.cbtApp = {
     storageKeys: CBT_STORAGE_KEYS,
     get dataReady() { return cbtDataReady; },
+    defaultTopicNames,
     get students() { return cbtStudents; },
     set students(value) { cbtStudents = value; saveCbtData('students', cbtStudents); },
     get subjects() { return cbtSubjects; },
