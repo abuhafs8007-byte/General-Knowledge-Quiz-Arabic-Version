@@ -492,6 +492,10 @@ const nextBtn = document.getElementById('nextBtn');
 const quitBtn = document.getElementById('quitBtn');
 const restartBtn = document.getElementById('restartBtn');
 const prevBtn = document.getElementById('prevBtn');
+const clearAnswerBtn = document.getElementById('clearAnswerBtn');
+const clearAnswerSidebarBtn = document.getElementById('clearAnswerSidebarBtn');
+const prevBtnSidebar = document.getElementById('prevBtnSidebar');
+const nextBtnSidebar = document.getElementById('nextBtnSidebar');
 const questionSlider = document.getElementById('questionSlider');
 const questionPalette = document.getElementById('questionPalette');
 const paletteProgress = document.getElementById('paletteProgress');
@@ -613,6 +617,24 @@ nextBtn.addEventListener('click', nextQuestion);
 quitBtn.addEventListener('click', quitQuiz);
 restartBtn.addEventListener('click', restartQuiz);
 prevBtn.addEventListener('click', prevQuestion);
+if (nextBtnSidebar) nextBtnSidebar.addEventListener('click', nextQuestion);
+if (prevBtnSidebar) prevBtnSidebar.addEventListener('click', prevQuestion);
+
+function clearCurrentAnswer() {
+    if (!currentQuiz.length) return;
+    selectedAnswers[currentQuestion] = null;
+    persistInProgressAttempt();
+    document.querySelectorAll('.option').forEach(option => {
+        option.classList.remove('selected');
+    });
+    document.querySelectorAll('input[name="answer"]').forEach(radio => {
+        radio.checked = false;
+    });
+    renderQuestionPalette();
+}
+
+if (clearAnswerBtn) clearAnswerBtn.addEventListener('click', clearCurrentAnswer);
+if (clearAnswerSidebarBtn) clearAnswerSidebarBtn.addEventListener('click', clearCurrentAnswer);
 
 questionSlider.addEventListener('input', (e) => {
     const targetQuestion = parseInt(e.target.value, 10) - 1;
@@ -1358,7 +1380,10 @@ function startTimer() {
         timeRemaining = Math.max(0, Math.ceil((examDeadline - Date.now()) / 1000));
         const minutes = Math.floor(timeRemaining / 60);
         const seconds = timeRemaining % 60;
-        timerEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        timerEl.textContent = formattedTime;
+        const examTimerValue = document.getElementById('examTimerValue');
+        if (examTimerValue) examTimerValue.textContent = formattedTime;
         timerEl.classList.toggle('warning', timeRemaining <= 30);
 
         if (timeRemaining === 0) {
@@ -1388,6 +1413,12 @@ function displayQuestion() {
     document.getElementById('questionText').textContent = question.q;
     document.getElementById('currentQuestion').textContent = currentQuestion + 1;
     document.getElementById('totalQuestions').textContent = currentQuiz.length;
+    const subjectCardName = document.getElementById('subjectCardName');
+    if (subjectCardName) {
+        const subjectSettings = getSubjectSettings(selectedTopic);
+        subjectCardName.textContent = subjectSettings ? subjectSettings.name : '';
+    }
+    updateExamStatistics();
     updateProgressBar(currentQuestion + 1, currentQuiz.length);
 
     // Sync slider
@@ -1452,6 +1483,12 @@ function displayQuestion() {
     if (prevBtn) {
         prevBtn.disabled = currentQuestion === 0;
     }
+    if (prevBtnSidebar) {
+        prevBtnSidebar.disabled = currentQuestion === 0;
+    }
+    if (nextBtnSidebar) {
+        nextBtnSidebar.disabled = currentQuestion === currentQuiz.length - 1;
+    }
     renderQuestionPalette();
 }
 
@@ -1479,6 +1516,19 @@ function renderQuestionPalette() {
 
     questionPalette.replaceChildren(fragment);
     if (paletteProgress) paletteProgress.textContent = `تمت الإجابة عن ${answeredCount} من ${currentQuiz.length}`;
+    updateExamStatistics();
+}
+
+function updateExamStatistics() {
+    if (!currentQuiz.length) return;
+    const answeredCount = selectedAnswers.filter(answer => answer !== null && answer !== undefined).length;
+    const unansweredCount = currentQuiz.length - answeredCount;
+    const totalElement = document.getElementById('examTotalCount');
+    const answeredElement = document.getElementById('examAnsweredCount');
+    const unansweredElement = document.getElementById('examUnansweredCount');
+    if (totalElement) totalElement.textContent = String(currentQuiz.length);
+    if (answeredElement) answeredElement.textContent = String(answeredCount);
+    if (unansweredElement) unansweredElement.textContent = String(unansweredCount);
 }
 
 function updateDurationPreview() {
