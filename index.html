@@ -143,15 +143,16 @@
                 <div class="options" id="options" role="radiogroup" aria-labelledby="questionText"></div>
             </div>
 
-            <div class="question-navigation">
-                <label for="questionSlider">الانتقال إلى السؤال:</label>
-                <input type="number" id="questionSlider" min="1" step="1" value="1">
-            </div>
-
             <nav class="question-palette" aria-label="التنقل بين الأسئلة">
                 <div class="palette-heading">
-                    <h2>خريطة الأسئلة</h2>
-                    <span id="paletteProgress" aria-live="polite"></span>
+                    <div class="palette-summary">
+                        <h2>خريطة الأسئلة</h2>
+                        <span id="paletteProgress" aria-live="polite"></span>
+                    </div>
+                    <div class="question-navigation">
+                        <label for="questionSlider">انتقل إلى:</label>
+                        <input type="number" id="questionSlider" min="1" step="1" value="1">
+                    </div>
                 </div>
                 <div class="palette-legend" aria-hidden="true">
                     <span><i class="legend-current"></i>الحالي</span>
@@ -161,8 +162,6 @@
                 </div>
                 <div id="questionPalette" class="palette-grid"></div>
             </nav>
-
-            <!-- Navigation Buttons -->
             <div class="nav-buttons">
                 <button id="prevBtn" class="btn btn-prev">السؤال السابق</button>
                 <button id="nextBtn" class="btn">السؤال التالي</button>

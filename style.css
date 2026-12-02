@@ -2049,6 +2049,294 @@ input[type="radio"] + label {
     }
 }
 
+/* Full-viewport exam workspace */
+body:has(#quizScreen.active) {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    align-items: stretch;
+    background: #4b2e80;
+}
+
+body:has(#quizScreen.active) .container {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: clamp(8px, 1.4vh, 16px);
+    overflow: hidden;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+body:has(#quizScreen.active) .screen.active {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    gap: clamp(4px, 0.8vh, 8px);
+    animation: none;
+}
+
+body:has(#quizScreen.active) .quiz-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "progress timer"
+        "bar bar";
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0 0 6px;
+    border-bottom-width: 1px;
+}
+
+body:has(#quizScreen.active) .progress {
+    grid-area: progress;
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px clamp(6px, 1vw, 14px);
+    font-size: clamp(0.85rem, 2vh, 1.05rem);
+}
+
+body:has(#quizScreen.active) .progress-item,
+body:has(#quizScreen.active) .progress-question,
+body:has(#quizScreen.active) .progress-class,
+body:has(#quizScreen.active) .progress-student,
+body:has(#quizScreen.active) .progress-topic {
+    grid-column: auto;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+body:has(#quizScreen.active) .timer-wrap {
+    grid-area: timer;
+    justify-content: flex-end;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: clamp(0.82rem, 1.8vh, 1rem);
+}
+
+body:has(#quizScreen.active) .timer {
+    font-size: clamp(1rem, 2.3vh, 1.25rem);
+}
+
+body:has(#quizScreen.active) .timer.warning {
+    padding: 2px 6px;
+}
+
+body:has(#quizScreen.active) .progress-bar-container {
+    grid-area: bar;
+    height: 6px;
+    margin: 0;
+}
+
+body:has(#quizScreen.active) .progress-bar-bg {
+    height: 6px;
+}
+
+body:has(#quizScreen.active) .question-container {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: clamp(5px, 0.8vh, 10px);
+    margin: 0;
+}
+
+body:has(#quizScreen.active) .question-text {
+    flex: 0 1 auto;
+    max-height: 32%;
+    min-height: 0;
+    margin: 0;
+    padding: clamp(7px, 1.1vh, 13px) clamp(10px, 1.4vw, 18px);
+    overflow-y: auto;
+    border-right-width: 3px;
+    border-radius: 8px;
+    font-size: clamp(1.05rem, 2.5vh, 1.5rem);
+    line-height: 1.45;
+}
+
+body:has(#quizScreen.active) .options {
+    flex: 1;
+    min-height: 0;
+    gap: clamp(4px, 0.7vh, 8px);
+    font-size: clamp(0.9rem, 2vh, 1.1rem);
+}
+
+body:has(#quizScreen.active) .option {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: clamp(4px, 0.7vh, 9px) clamp(8px, 1vw, 14px);
+    border-width: 1px;
+    border-radius: 6px;
+}
+
+body:has(#quizScreen.active) .option input[type="radio"] {
+    flex: 0 0 auto;
+    width: clamp(14px, 2vh, 18px);
+    height: clamp(14px, 2vh, 18px);
+    margin-left: clamp(6px, 0.8vw, 12px);
+}
+
+body:has(#quizScreen.active) .option label {
+    font-size: clamp(0.9rem, 2.1vh, 1.1rem);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+body:has(#quizScreen.active) .question-palette {
+    min-width: 0;
+    margin: 0;
+    padding: clamp(5px, 0.8vh, 9px);
+    border-radius: 6px;
+}
+
+body:has(#quizScreen.active) .palette-heading {
+    justify-content: space-between;
+    gap: 8px;
+}
+
+body:has(#quizScreen.active) .palette-summary {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+}
+
+body:has(#quizScreen.active) .palette-heading h2 {
+    font-size: clamp(0.9rem, 1.8vh, 1rem);
+}
+
+body:has(#quizScreen.active) .palette-heading span {
+    font-size: clamp(0.8rem, 1.6vh, 0.9rem);
+}
+
+body:has(#quizScreen.active) .question-navigation {
+    flex: 0 0 auto;
+    gap: 5px;
+    margin: 0;
+}
+
+body:has(#quizScreen.active) .question-navigation label {
+    margin: 0;
+    font-size: clamp(0.8rem, 1.6vh, 0.9rem);
+}
+
+body:has(#quizScreen.active) #questionSlider {
+    width: clamp(48px, 7vw, 76px);
+    padding: 2px 4px;
+    border-width: 1px;
+    border-radius: 5px;
+    font-size: clamp(0.88rem, 1.8vh, 1rem);
+}
+
+body:has(#quizScreen.active) .palette-legend {
+    flex-wrap: wrap;
+    gap: 3px clamp(6px, 1vw, 12px);
+    margin: 4px 0;
+    font-size: clamp(0.75rem, 1.5vh, 0.88rem);
+}
+
+body:has(#quizScreen.active) .palette-legend span {
+    gap: 3px;
+}
+
+body:has(#quizScreen.active) .palette-legend i {
+    width: 8px;
+    height: 8px;
+}
+
+body:has(#quizScreen.active) .palette-grid {
+    grid-template-columns: repeat(auto-fill, minmax(24px, 1fr));
+    gap: 3px;
+    max-height: none;
+    overflow: hidden;
+    padding: 1px;
+}
+
+body:has(#quizScreen.active) .palette-question {
+    min-width: 0;
+    min-height: clamp(21px, 3vh, 30px);
+    padding: 1px;
+    border-radius: 3px;
+    font-size: clamp(0.75rem, 1.5vh, 0.88rem);
+}
+
+body:has(#quizScreen.active) .nav-buttons {
+    gap: 8px;
+    margin: 0;
+}
+
+body:has(#quizScreen.active) .nav-buttons .btn {
+    min-height: 0;
+    padding: clamp(5px, 0.8vh, 9px) 10px;
+    font-size: clamp(0.9rem, 2vh, 1.1rem);
+}
+
+body:has(#quizScreen.active) .quiz-message {
+    min-height: 0;
+    max-height: 2.5em;
+    overflow: hidden;
+    font-size: clamp(0.78rem, 1.5vh, 0.9rem);
+}
+
+body:has(#quizScreen.active) .quiz-message:empty {
+    display: none;
+}
+
+body:has(#quizScreen.active) #quitBtn {
+    min-height: 0;
+    margin: 0;
+    padding: clamp(5px, 0.8vh, 9px);
+    font-size: clamp(0.95rem, 2.1vh, 1.15rem);
+}
+
+@media (max-width: 600px) {
+    body:has(#quizScreen.active) .container {
+        padding: 6px;
+    }
+
+    body:has(#quizScreen.active) .screen.active {
+        gap: 4px;
+    }
+
+    body:has(#quizScreen.active) .quiz-header {
+        gap: 3px 6px;
+    }
+
+    body:has(#quizScreen.active) .progress {
+        gap: 1px 6px;
+    }
+
+    body:has(#quizScreen.active) .question-text {
+        max-height: 30%;
+        padding: 6px 8px;
+    }
+
+    body:has(#quizScreen.active) .question-palette {
+        padding: 4px;
+    }
+
+    body:has(#quizScreen.active) .palette-legend {
+        gap: 2px 6px;
+    }
+
+    body:has(#quizScreen.active) .palette-grid {
+        grid-template-columns: repeat(auto-fill, minmax(22px, 1fr));
+    }
+}
+
 /* ==================== ANTI-CHEAT STYLES ==================== */
 @keyframes slideIn {
     from {

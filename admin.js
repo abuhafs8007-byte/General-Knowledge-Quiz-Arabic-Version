@@ -16,6 +16,7 @@ let adminSection = 'Dashboard';
 let studentSearch = '';
 let questionSearch = '';
 let questionSubjectFilter = '';
+let attemptFilters = { search: '', student: '', className: '', subject: '', status: '' };
 let resultFilters = { search: '', student: '', className: '', subject: '', status: '' };
 let adminStorageError = false;
 let adminImportState = null;
@@ -807,13 +808,32 @@ function renderSubjects() {
 }
 
 function renderAttempts() {
-    const attempts = window.cbtApp.attempts.slice().sort((a, b) =>
+    const allAttempts = window.cbtApp.attempts;
+    const attempts = allAttempts.filter(attempt => {
+        const studentName = attempt.studentName || attempt.name || '';
+        const className = normalizeAdminClass(attempt.className || attempt.class);
+        const search = `${studentName} ${attempt.studentId || ''} ${attempt.subjectName || attempt.subject || attempt.subjectId || ''} ${className} ${attempt.status || ''}`.toLowerCase();
+        return (!attemptFilters.search || search.includes(attemptFilters.search.toLowerCase())) &&
+            (!attemptFilters.student || studentName === attemptFilters.student) &&
+            (!attemptFilters.className || className === attemptFilters.className) &&
+            (!attemptFilters.subject || attempt.subjectId === attemptFilters.subject) &&
+            (!attemptFilters.status || attempt.status === attemptFilters.status);
+    }).sort((a, b) =>
         String(b.dateCompleted || b.dateStarted || '').localeCompare(String(a.dateCompleted || a.dateStarted || ''))
     );
+    const students = [...new Set(allAttempts.map(attempt => attempt.studentName || attempt.name).filter(Boolean))];
+    const classes = [...new Set(allAttempts.map(attempt => normalizeAdminClass(attempt.className || attempt.class)).filter(Boolean))];
     return `<div class="admin-section-heading"><div><h2>Attempts</h2><p>Inspect, edit, reset, or remove a student's attempt.</p></div></div>
+        <div class="admin-filter-grid">
+            <input data-attempt-filter="search" value="${escapeAdminText(attemptFilters.search)}" placeholder="Search attempts">
+            <select data-attempt-filter="student"><option value="">All students</option>${students.map(name => `<option ${attemptFilters.student === name ? 'selected' : ''} value="${escapeAdminText(name)}">${escapeAdminText(name)}</option>`).join('')}</select>
+            <select data-attempt-filter="className"><option value="">All classes</option>${classes.map(name => `<option ${attemptFilters.className === name ? 'selected' : ''} value="${escapeAdminText(name)}">${escapeAdminText(name)}</option>`).join('')}</select>
+            <select data-attempt-filter="subject"><option value="">All subjects</option>${subjectSelectOptions(attemptFilters.subject)}</select>
+            <select data-attempt-filter="status"><option value="">All statuses</option><option ${attemptFilters.status === 'Completed' ? 'selected' : ''}>Completed</option><option ${attemptFilters.status === 'In Progress' ? 'selected' : ''}>In Progress</option></select>
+        </div>
         <div class="admin-table-wrap"><table><thead><tr><th>Student ID</th><th>Student</th><th>Class</th><th>Subject</th><th>Status</th><th>Score</th><th>Date</th><th>Time used</th><th>Actions</th></tr></thead>
         <tbody>${attempts.length ? attempts.map(attempt => `<tr>
-            <td>${escapeAdminText(attempt.studentId || '--')}</td><td>${escapeAdminText(attempt.studentName)}</td><td>${escapeAdminText(normalizeAdminClass(attempt.className || attempt.class) || attempt.className || attempt.class)}</td>
+            <td>${escapeAdminText(attempt.studentId || '--')}</td><td>${escapeAdminText(attempt.studentName || attempt.name)}</td><td>${escapeAdminText(normalizeAdminClass(attempt.className || attempt.class) || attempt.className || attempt.class)}</td>
             <td>${escapeAdminText(attempt.subjectName || attempt.subjectId)}</td>
             <td>${escapeAdminText(attempt.status)}</td><td>${Number(attempt.score) || 0}/${Number(attempt.totalQuestions) || 0}</td>
             <td>${escapeAdminText(formatAdminDate(attempt.dateCompleted || attempt.dateStarted))}</td>
@@ -823,7 +843,7 @@ function renderAttempts() {
                 <button data-action="attempt-complete" data-id="${escapeAdminText(attempt.id)}">Mark completed</button>
                 <button data-action="attempt-edit" data-id="${escapeAdminText(attempt.id)}">Edit score</button>
                 <button class="danger" data-action="attempt-delete" data-id="${escapeAdminText(attempt.id)}">Delete</button>
-            </td></tr>`).join('') : '<tr><td colspan="9" class="admin-empty">No attempts have been recorded.</td></tr>'}</tbody></table></div>`;
+            </td></tr>`).join('') : '<tr><td colspan="9" class="admin-empty">No attempts match these filters.</td></tr>'}</tbody></table></div>`;
 }
 
 function renderResults() {
@@ -1412,6 +1432,13 @@ adminRoot.addEventListener('input', event => {
         const replacement = adminRoot.querySelector('[data-result-filter="search"]');
         replacement.focus();
         replacement.setSelectionRange(cursor, cursor);
+    } else if (target.dataset.attemptFilter === 'search') {
+        attemptFilters.search = target.value;
+        const cursor = target.selectionStart;
+        renderAdminPage();
+        const replacement = adminRoot.querySelector('[data-attempt-filter="search"]');
+        replacement.focus();
+        replacement.setSelectionRange(cursor, cursor);
     }
 });
 
@@ -1423,6 +1450,10 @@ adminRoot.addEventListener('change', event => {
     }
     if (target.dataset.resultFilter && target.dataset.resultFilter !== 'search') {
         resultFilters[target.dataset.resultFilter] = target.value;
+        renderAdminPage();
+    }
+    if (target.dataset.attemptFilter && target.dataset.attemptFilter !== 'search') {
+        attemptFilters[target.dataset.attemptFilter] = target.value;
         renderAdminPage();
     }
 });
