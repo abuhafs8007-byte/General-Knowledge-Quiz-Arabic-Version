@@ -748,6 +748,9 @@ const antiCheatSystem = {
     activeWarningModal: null,
     activeWarningInterval: null,
     tabSwitchPending: false,
+    autoSubmitModal: null,
+    autoSubmissionPending: false,
+    autoSubmissionInProgress: false,
     handlers: {
         popstate: null,
         beforeunload: null,
@@ -807,19 +810,30 @@ const antiCheatSystem = {
     },
 
     handleVisibilityChange() {
-        if (!examStarted || examSubmitted || !this.navigationPreventionActive) return;
+        if (!examStarted || examSubmitted) return;
 
         if (document.visibilityState === 'hidden') {
-            this.navigationAttemptCount++;
+            if (!this.navigationPreventionActive) return;
+            if (!this.tabSwitchPending) this.navigationAttemptCount++;
             this.tabSwitchPending = true;
-            this.finalizeInterruptedAttempt('تم إخفاء نافذة الامتحان أثناء الاختبار');
             return;
         }
 
-        if (document.visibilityState === 'visible' && this.tabSwitchPending) {
-            const attemptsLeft = Math.max(0, this.maxAttemptsBeforeAutoSubmit - this.navigationAttemptCount);
-            this.showCheatWarningModal('تم تبديل التبويب. الرجاء العودة إلى نافذة الامتحان.', attemptsLeft);
+        if (document.visibilityState !== 'visible') return;
+
+        if (this.autoSubmissionPending) {
+            this.performAutoSubmission(this.autoSubmitModal);
+            return;
+        }
+
+        if (this.navigationPreventionActive && this.tabSwitchPending) {
             this.tabSwitchPending = false;
+            const attemptsLeft = Math.max(0, this.maxAttemptsBeforeAutoSubmit - this.navigationAttemptCount);
+            if (this.navigationAttemptCount >= this.maxAttemptsBeforeAutoSubmit) {
+                this.autoSubmitExam('تم اكتشاف العديد من محاولات الغش');
+                return;
+            }
+            this.showCheatWarningModal('تم تبديل التبويب. الرجاء العودة إلى نافذة الامتحان.', attemptsLeft);
         }
     },
 
@@ -937,7 +951,7 @@ const antiCheatSystem = {
     },
 
     autoSubmitExam(reason) {
-        if (examSubmitted) {
+        if (examSubmitted || this.autoSubmitModal) {
             console.log('[ANTI-CHEAT] Auto-submit already initiated, skipping duplicate');
             return;
         }
@@ -964,6 +978,7 @@ const antiCheatSystem = {
         `;
 
         document.body.appendChild(modalOverlay);
+        this.autoSubmitModal = modalOverlay;
         modalOverlay.addEventListener('click', (e) => e.preventDefault());
         modalOverlay.addEventListener('keydown', (e) => e.preventDefault());
         modalOverlay.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -990,19 +1005,30 @@ const antiCheatSystem = {
     },
 
     async performAutoSubmission(modalOverlay) {
+        if (document.visibilityState !== 'visible') {
+            this.autoSubmissionPending = true;
+            return;
+        }
+        if (this.autoSubmissionInProgress) return;
+
+        this.autoSubmissionPending = false;
+        this.autoSubmissionInProgress = true;
         try {
             await finishQuiz();
             setTimeout(() => {
                 if (modalOverlay && modalOverlay.parentNode) {
                     modalOverlay.remove();
                 }
+                this.autoSubmitModal = null;
                 showScreen('results');
             }, 300);
         } catch (error) {
+            console.error('[ANTI-CHEAT] Automatic submission failed', error);
             showScreen('results');
             if (modalOverlay && modalOverlay.parentNode) {
                 modalOverlay.remove();
             }
+            this.autoSubmitModal = null;
         }
     },
 
@@ -1054,6 +1080,9 @@ const antiCheatSystem = {
         this.navigationPreventionActive = false;
         this.warningMessages = [];
         this.tabSwitchPending = false;
+        this.autoSubmitModal = null;
+        this.autoSubmissionPending = false;
+        this.autoSubmissionInProgress = false;
     }
 };
 
